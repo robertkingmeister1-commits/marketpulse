@@ -1,0 +1,598 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MarketPulse AI — 实时行情追踪与 AI 市场情绪投资洞察 SaaS</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div id="toast-container" class="toast-container"></div>
+
+  <!-- Top Navigation Bar -->
+  <header class="topbar">
+    <div class="topbar-left">
+      <div class="brand">
+        <div class="brand-icon">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="22 7 13.5 15.5 8.5 10.5 2 17"></polyline>
+            <polyline points="16 7 22 7 22 13"></polyline>
+          </svg>
+        </div>
+        <div>
+          <div class="brand-title">MarketPulse <span class="badge-ai">AI SaaS</span></div>
+          <div class="brand-sub">实时行情 · AI 情绪洞察 · 模拟交易引擎</div>
+        </div>
+      </div>
+
+      <nav class="nav-tabs" id="nav-tabs">
+        <button class="nav-tab active" data-view="dashboard">实时洞察看板</button>
+        <button class="nav-tab" data-view="trading">模拟交易台</button>
+        <button class="nav-tab" data-view="pipeline">调度与数据库</button>
+        <button class="nav-tab" data-view="developer">对外 API 与集成</button>
+      </nav>
+    </div>
+
+    <div class="topbar-right">
+      <div class="live-pill" id="sse-pill" title="后台定时调度与 SSE 实时推送状态">
+        <span class="pulse-dot"></span>
+        <span id="sse-status-text">实时连接中</span>
+      </div>
+      <button class="icon-btn" id="theme-toggle" title="切换深色/浅色主题">
+        <svg id="theme-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <circle cx="12" cy="12" r="5"></circle>
+          <line x1="12" y1="1" x2="12" y2="3"></line><line x1="12" y1="21" x2="12" y2="23"></line>
+          <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line>
+          <line x1="1" y1="12" x2="3" y2="12"></line><line x1="21" y1="12" x2="23" y2="12"></line>
+          <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line>
+        </svg>
+      </button>
+      <button class="user-chip" id="open-auth-btn">
+        <span class="user-avatar" id="user-avatar">?</span>
+        <div class="user-meta">
+          <span class="user-name" id="user-name">登录 / 注册</span>
+          <span class="user-plan" id="user-plan">访客预览模式</span>
+        </div>
+      </button>
+    </div>
+  </header>
+
+  <!-- Main Workspace Layout -->
+  <div class="app-shell">
+    <!-- Left Market Sidebar -->
+    <aside class="sidebar">
+      <div class="sidebar-header">
+        <div class="seg-control">
+          <button class="seg-btn active" id="filter-all">全部标的</button>
+          <button class="seg-btn" id="filter-watch">我的自选</button>
+        </div>
+        <form id="add-ticker-form" class="add-ticker-form">
+          <input type="text" id="new-ticker-input" placeholder="添加代码如 AMZN, 600519.SS" autocomplete="off" />
+          <button type="submit" id="add-ticker-btn" title="实时解析并入库">+</button>
+        </form>
+      </div>
+
+      <div class="market-list" id="market-list">
+        <div class="empty-hint">正在加载实时标的...</div>
+      </div>
+
+      <div class="sidebar-footer">
+        <div class="mini-stat">
+          <span>AI 分析引擎</span>
+          <strong id="sidebar-ai-engine">QuantNLP-v2</strong>
+        </div>
+        <div class="mini-stat">
+          <span>数据存储</span>
+          <strong id="sidebar-db-mode">SQLite 持久化</strong>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Dynamic Content -->
+    <main class="main-content">
+
+      <!-- VIEW 1: REAL-TIME INSIGHTS DASHBOARD -->
+      <section class="view-section active" id="view-dashboard">
+        <!-- Hero Asset Header & Orchestration Controls -->
+        <div class="hero-card">
+          <div class="hero-left">
+            <div class="hero-title-row">
+              <h1 id="asset-title">加载中...</h1>
+              <span class="tag-pill" id="asset-symbol">--</span>
+              <span class="tag-pill muted" id="asset-exchange">--</span>
+              <span class="tag-pill state-pill" id="asset-market-state">--</span>
+              <button class="star-btn" id="watchlist-toggle-btn" title="加入/移出自选">☆</button>
+            </div>
+            <div class="hero-price-row">
+              <span class="hero-price mono" id="asset-price">--</span>
+              <span class="hero-change mono" id="asset-change">--</span>
+              <div class="hero-substats">
+                <span>最高 <strong class="mono" id="asset-high">--</strong></span>
+                <span>最低 <strong class="mono" id="asset-low">--</strong></span>
+                <span>成交量 <strong class="mono" id="asset-vol">--</strong></span>
+                <span>报价时间 <strong class="mono" id="asset-quote-time">--</strong></span>
+              </div>
+            </div>
+          </div>
+
+          <div class="hero-actions">
+            <button class="btn btn-primary" id="btn-sync-data" title="调用 POST /api/v1/refresh-data 拉取实时行情与新闻">
+              <span class="btn-spinner"></span>
+              <span>同步实时行情</span>
+            </button>
+            <button class="btn btn-secondary" id="btn-recalc-sentiment" title="调用 POST /api/v1/generate-sentiment 重算 AI 情绪与信号">
+              <span class="btn-spinner"></span>
+              <span>重算 AI 情绪</span>
+            </button>
+            <button class="btn btn-ghost" id="btn-regen-summary" title="调用 POST /api/v1/regenerate-summary 重生成 AI 投资洞察">
+              <span class="btn-spinner"></span>
+              <span>重生成洞察</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Chart + AI Sentiment Gauge Grid -->
+        <div class="grid-12">
+          <!-- Price Chart Card -->
+          <div class="card col-8 chart-card">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title">实时行情走势与技术均线</h2>
+                <span class="card-subtitle" id="chart-hover-info">悬停图表查看精确 OHLC 与成交量</span>
+              </div>
+              <div class="chart-controls">
+                <div class="seg-control compact" id="timeframe-tabs">
+                  <button class="seg-btn" data-tf="1d">1D</button>
+                  <button class="seg-btn active" data-tf="5d">5D</button>
+                  <button class="seg-btn" data-tf="1mo">1M</button>
+                  <button class="seg-btn" data-tf="3mo">3M</button>
+                </div>
+                <div class="seg-control compact" id="chart-mode-tabs">
+                  <button class="seg-btn active" data-mode="area">面积图</button>
+                  <button class="seg-btn" data-mode="candle">K线</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="chart-canvas-wrap">
+              <canvas id="price-chart"></canvas>
+            </div>
+
+            <div class="indicator-strip">
+              <div class="ind-item">
+                <span class="ind-label">RSI (14 日线)</span>
+                <strong class="mono" id="ind-rsi">--</strong>
+              </div>
+              <div class="ind-item">
+                <span class="ind-label">MA-5 (日线)</span>
+                <strong class="mono" id="ind-ma5">--</strong>
+              </div>
+              <div class="ind-item">
+                <span class="ind-label">MA-20 (日线)</span>
+                <strong class="mono" id="ind-ma20">--</strong>
+              </div>
+              <div class="ind-item">
+                <span class="ind-label">年化波动率 (日线)</span>
+                <strong class="mono" id="ind-vol">--</strong>
+              </div>
+              <div class="ind-item">
+                <span class="ind-label">风险评级</span>
+                <strong id="ind-risk">--</strong>
+              </div>
+            </div>
+          </div>
+
+          <!-- AI Sentiment Gauge + Quick Paper Trade -->
+          <div class="card col-4 sentiment-card">
+            <div class="card-header">
+              <h2 class="card-title">AI 市场情绪与信号</h2>
+              <span class="signal-badge" id="ai-trade-signal">HOLD</span>
+            </div>
+
+            <div class="gauge-wrap">
+              <svg viewBox="0 0 220 128" class="gauge-svg">
+                <defs>
+                  <linearGradient id="gaugeGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+                    <stop offset="0%" stop-color="#ef4444" />
+                    <stop offset="50%" stop-color="#f59e0b" />
+                    <stop offset="100%" stop-color="#10b981" />
+                  </linearGradient>
+                </defs>
+                <path d="M 22 108 A 88 88 0 0 1 198 108" fill="none" stroke="var(--border-strong)" stroke-width="14" stroke-linecap="round" />
+                <path d="M 22 108 A 88 88 0 0 1 198 108" fill="none" stroke="url(#gaugeGrad)" stroke-width="14" stroke-linecap="round" opacity="0.9" />
+                <g id="gauge-needle" transform="rotate(0 110 108)">
+                  <line x1="110" y1="108" x2="110" y2="34" stroke="var(--text-primary)" stroke-width="3" stroke-linecap="round" />
+                  <circle cx="110" cy="108" r="6" fill="var(--text-primary)" />
+                </g>
+              </svg>
+              <div class="gauge-readout">
+                <div class="gauge-label" id="gauge-sentiment-label">中性震荡</div>
+                <div class="gauge-score mono" id="gauge-sentiment-score">0.00</div>
+                <div class="gauge-conf">AI 置信度 <strong id="gauge-confidence">--%</strong></div>
+              </div>
+            </div>
+
+            <div class="sentiment-dist">
+              <div class="dist-bar">
+                <div class="dist-bull" id="dist-bull" style="width: 33%"></div>
+                <div class="dist-neut" id="dist-neut" style="width: 34%"></div>
+                <div class="dist-bear" id="dist-bear" style="width: 33%"></div>
+              </div>
+              <div class="dist-labels">
+                <span class="text-bull">看涨 <strong id="cnt-bull">0</strong></span>
+                <span class="text-muted">中性 <strong id="cnt-neut">0</strong></span>
+                <span class="text-bear">看跌 <strong id="cnt-bear">0</strong></span>
+              </div>
+            </div>
+
+            <div class="quick-trade-box">
+              <div class="quick-trade-head">
+                <span>AI 信号一键模拟下单</span>
+                <span class="mono text-muted" id="quick-cash">可用 $100,000</span>
+              </div>
+              <div class="quick-trade-row">
+                <input type="number" id="quick-trade-qty" value="10" min="0.01" step="1" />
+                <button class="btn btn-bull" id="quick-buy-btn">模拟买入</button>
+                <button class="btn btn-bear" id="quick-sell-btn">模拟卖出</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- AI Executive Investment Summary Card -->
+        <div class="card ai-insight-card">
+          <div class="card-header">
+            <div class="insight-title-group">
+              <span class="sparkle-badge">AI 投研洞察</span>
+              <h2 class="card-title">多因子投资摘要与策略建议</h2>
+            </div>
+            <div class="insight-meta">
+              <span class="tag-pill muted" id="summary-model">--</span>
+              <span class="text-muted small" id="summary-time">--</span>
+            </div>
+          </div>
+
+          <p class="summary-main" id="ai-summary-text">正在生成实时 AI 投资摘要...</p>
+
+          <div class="factors-grid">
+            <div class="factor-box bull-box">
+              <h3>看涨催化因子</h3>
+              <ul id="ai-bull-factors"></ul>
+            </div>
+            <div class="factor-box bear-box">
+              <h3>看跌与风险提示</h3>
+              <ul id="ai-bear-factors"></ul>
+            </div>
+          </div>
+
+          <div class="outlook-grid">
+            <div class="outlook-item">
+              <span class="outlook-label">趋势展望</span>
+              <p id="ai-trend-outlook">--</p>
+            </div>
+            <div class="outlook-item">
+              <span class="outlook-label">关键风控</span>
+              <p id="ai-key-risks">--</p>
+            </div>
+            <div class="outlook-item accent">
+              <span class="outlook-label">AI 研究参考</span>
+              <p id="ai-action-plan">--</p>
+            </div>
+          </div>
+          <div class="disclaimer-bar" id="global-disclaimer">
+            免责声明：本平台展示的行情数据、AI 市场情绪评分及策略摘要仅供研究与模拟参考，不构成任何投资或交易建议。数据来源：<span id="data-source-badge">--</span>
+          </div>
+        </div>
+
+        <!-- News Feed & Alerts Row -->
+        <div class="grid-12">
+          <!-- Live News AI Feed -->
+          <div class="card col-8">
+            <div class="card-header">
+              <div>
+                <h2 class="card-title">实时财经新闻流 & 逐条 AI 情绪解读</h2>
+                <span class="card-subtitle">数据来源 <code>news_raw</code> × <code>news_ai_analysis</code> 关联表</span>
+              </div>
+              <div class="seg-control compact" id="news-filter-tabs">
+                <button class="seg-btn active" data-nf="all">全部</button>
+                <button class="seg-btn" data-nf="Bullish">偏多</button>
+                <button class="seg-btn" data-nf="Bearish">偏空</button>
+              </div>
+            </div>
+            <div class="news-list" id="news-list">
+              <div class="empty-hint">暂无资讯数据</div>
+            </div>
+          </div>
+
+          <!-- Alerts Card -->
+          <div class="card col-4">
+            <div class="card-header">
+              <h2 class="card-title">智能价格 & 情绪预警</h2>
+            </div>
+            <form id="create-alert-form" class="alert-form">
+              <label>预警条件</label>
+              <select id="alert-type-select">
+                <option value="price_above">价格上穿目标价</option>
+                <option value="price_below">价格跌破止损价</option>
+                <option value="sentiment_bullish">AI 情绪分 >= 阈值 (如 0.30)</option>
+                <option value="sentiment_bearish">AI 情绪分 <= 阈值 (如 -0.25)</option>
+              </select>
+              <label>触发阈值</label>
+              <input type="number" step="any" id="alert-threshold-input" placeholder="输入价格或情绪分数" required />
+              <input type="text" id="alert-note-input" placeholder="备注（可选，如突破加仓）" />
+              <button type="submit" class="btn btn-primary full-width">创建预警规则</button>
+            </form>
+            <div class="alerts-list" id="alerts-list">
+              <div class="empty-hint">暂未设置预警规则</div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- VIEW 2: PAPER TRADING DESK -->
+      <section class="view-section" id="view-trading">
+        <div class="section-head">
+          <div>
+            <h1>AI 情绪驱动模拟交易台 (Paper Trading)</h1>
+            <p class="text-muted">零风险验证 AI 信号与情绪策略，每笔交易自动记录下单时的实时情绪与多因子信号</p>
+          </div>
+          <button class="btn btn-ghost" id="btn-reset-paper">重置 $100,000 模拟账户</button>
+        </div>
+
+        <div class="kpi-grid-4">
+          <div class="kpi-card">
+            <span class="kpi-label">账户总净值 (USD)</span>
+            <strong class="kpi-val mono" id="pt-equity">$100,000.00</strong>
+          </div>
+          <div class="kpi-card">
+            <span class="kpi-label">可用现金余额</span>
+            <strong class="kpi-val mono" id="pt-cash">$100,000.00</strong>
+          </div>
+          <div class="kpi-card">
+            <span class="kpi-label">当前持仓市值</span>
+            <strong class="kpi-val mono" id="pt-holdings">$0.00</strong>
+          </div>
+          <div class="kpi-card">
+            <span class="kpi-label">累计总收益率</span>
+            <strong class="kpi-val mono" id="pt-return">0.00%</strong>
+          </div>
+        </div>
+
+        <div class="grid-12">
+          <div class="card col-4">
+            <div class="card-header"><h2 class="card-title">快速委托下单</h2></div>
+            <form id="desk-order-form" class="stacked-form">
+              <label>选择交易标的</label>
+              <select id="desk-market-select"></select>
+              <label>交易方向</label>
+              <div class="seg-control">
+                <button type="button" class="seg-btn active" data-side="BUY" id="desk-side-buy">买入 BUY</button>
+                <button type="button" class="seg-btn" data-side="SELL" id="desk-side-sell">卖出 SELL</button>
+              </div>
+              <label>下单数量（股 / 枚）</label>
+              <input type="number" id="desk-qty-input" value="10" min="0.01" step="any" required />
+              <div class="order-preview" id="desk-order-preview">预估成交额：--</div>
+              <button type="submit" class="btn btn-primary full-width">立即按市价成交</button>
+            </form>
+          </div>
+
+          <div class="card col-8">
+            <div class="card-header"><h2 class="card-title">当前持仓明细（含实时 AI 信号）</h2></div>
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>标的</th><th>持仓数量</th><th>持仓均价</th><th>最新价</th><th>市值</th><th>浮动盈亏</th><th>当前 AI 信号</th>
+                  </tr>
+                </thead>
+                <tbody id="pt-positions-body">
+                  <tr><td colspan="7" class="empty-cell">暂无持仓，可在左侧或看板一键买入</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header"><h2 class="card-title">历史成交流水 (<code>paper_trades</code>)</h2></div>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>成交时间</th><th>标的</th><th>方向</th><th>数量</th><th>成交价</th><th>成交额</th><th>下单时 AI 情绪</th><th>下单时信号</th><th>已实现盈亏</th>
+                </tr>
+              </thead>
+              <tbody id="pt-trades-body">
+                <tr><td colspan="9" class="empty-cell">暂无成交记录</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- VIEW 3: PIPELINE, CRON & DATABASE INSPECTOR -->
+      <section class="view-section" id="view-pipeline">
+        <div class="section-head">
+          <div>
+            <h1>后端调度引擎 & 14 张数据库表实时监控</h1>
+            <p class="text-muted">完整呈现 Database-First 架构：Cron 自动采集、AI 情绪管道与 <code>system_runs</code> 执行审计日志</p>
+          </div>
+          <div class="hero-actions">
+            <button class="btn btn-primary" id="pipe-run-ingest">全量同步行情与新闻</button>
+            <button class="btn btn-secondary" id="pipe-run-sent">全量重算 AI 情绪</button>
+          </div>
+        </div>
+
+        <div class="kpi-grid-4">
+          <div class="kpi-card">
+            <span class="kpi-label">Cron 调度器状态</span>
+            <strong class="kpi-val" id="pipe-cron-status">运行中</strong>
+          </div>
+          <div class="kpi-card">
+            <span class="kpi-label">下次自动同步倒计时</span>
+            <strong class="kpi-val mono" id="pipe-next-run">--s</strong>
+          </div>
+          <div class="kpi-card">
+            <span class="kpi-label">已完成自动周期</span>
+            <strong class="kpi-val mono" id="pipe-cycles">0</strong>
+          </div>
+          <div class="kpi-card">
+            <span class="kpi-label">数据库连接模式</span>
+            <strong class="kpi-val" id="pipe-db-mode">SQLite</strong>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h2 class="card-title">数据库表实时记录数（7 核心业务表 + 7 SaaS 扩展表）</h2>
+            <span class="card-subtitle" id="pipe-db-msg">--</span>
+          </div>
+          <div class="db-stats-grid" id="db-stats-grid"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-header"><h2 class="card-title">系统任务执行审计日志 (<code>system_runs</code>)</h2></div>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>开始时间</th><th>任务类型</th><th>触发方式</th><th>状态</th><th>处理条数</th><th>耗时</th><th>执行详情</th>
+                </tr>
+              </thead>
+              <tbody id="system-runs-body">
+                <tr><td colspan="7" class="empty-cell">加载中...</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- VIEW 4: DEVELOPER API & CLOUD PROVIDER INTEGRATIONS -->
+      <section class="view-section" id="view-developer">
+        <div class="section-head">
+          <div>
+            <h1>对外开放 SaaS API & 云端服务集成配置</h1>
+            <p class="text-muted">外部应用或量化脚本可通过您的专属 <code>X-API-Key</code> 直接调用本系统，也可接入 Supabase / OpenAI / Gemini / Alpha Vantage</p>
+          </div>
+        </div>
+
+        <div class="grid-12">
+          <!-- Developer API Key & Live Tester -->
+          <div class="card col-6">
+            <div class="card-header">
+              <h2 class="card-title">专属开发者 API Key</h2>
+              <button class="btn btn-ghost small-btn" id="btn-rotate-key">重置密钥</button>
+            </div>
+            <div class="apikey-box">
+              <code id="dev-api-key">mp_live_...</code>
+              <button class="btn btn-secondary small-btn" id="btn-copy-key">复制</button>
+            </div>
+
+            <h3 class="subhead">开放接口清单（仅支持请求头 <code>X-API-Key</code>，禁止 URL 参数传密钥）</h3>
+            <div class="endpoint-list">
+              <div class="endpoint-item">
+                <span class="method-badge">GET</span>
+                <code>/api/v1/public/markets</code>
+                <button class="btn btn-ghost small-btn test-api-btn" data-url="/api/v1/public/markets">在线测试</button>
+              </div>
+              <div class="endpoint-item">
+                <span class="method-badge">GET</span>
+                <code>/api/v1/public/sentiment?symbol=NVDA</code>
+                <button class="btn btn-ghost small-btn test-api-btn" data-url="/api/v1/public/sentiment?symbol=NVDA">在线测试</button>
+              </div>
+              <div class="endpoint-item">
+                <span class="method-badge">GET</span>
+                <code>/api/v1/public/signals</code>
+                <button class="btn btn-ghost small-btn test-api-btn" data-url="/api/v1/public/signals">在线测试</button>
+              </div>
+            </div>
+
+            <h3 class="subhead">cURL 调用示例</h3>
+            <pre class="code-block" id="curl-example"></pre>
+
+            <h3 class="subhead">在线测试返回结果</h3>
+            <pre class="code-block response-block" id="api-test-output">点击上方任意「在线测试」按钮即可实时验证对外 SaaS API 返回。</pre>
+          </div>
+
+          <!-- Provider Config Panel (Supabase / LLM / Market APIs) -->
+          <div class="card col-6">
+            <div class="card-header">
+              <h2 class="card-title">Supabase & 外部大模型 / 行情密钥配置</h2>
+              <span class="tag-pill muted">可选增强</span>
+            </div>
+            <p class="text-muted small" style="margin-bottom: 14px;">
+              本系统默认采用零密钥开箱运行（SQLite + 实时 Yahoo Finance/RSS + 内置 QuantNLP-v2 金融情绪引擎）。
+              填入以下密钥后将自动升级为云端 Supabase 双写或 OpenAI / Gemini 深度投研模型：
+            </p>
+            <form id="providers-form" class="stacked-form">
+              <div class="form-group-title">Supabase 云数据库双写（先在 Supabase 运行 <code>supabase/schema.sql</code>）</div>
+              <label>SUPABASE_URL</label>
+              <input type="text" name="SUPABASE_URL" placeholder="https://xxxx.supabase.co" />
+              <label>SUPABASE_SERVICE_ROLE_KEY</label>
+              <input type="password" name="SUPABASE_SERVICE_ROLE_KEY" placeholder="留空保持不变" />
+
+              <div class="form-group-title">AI 投研大模型（二选一，留空使用内置引擎）</div>
+              <label>OPENAI_API_KEY</label>
+              <input type="password" name="OPENAI_API_KEY" placeholder="sk-..." />
+              <label>GEMINI_API_KEY</label>
+              <input type="password" name="GEMINI_API_KEY" placeholder="AIza..." />
+
+              <div class="form-group-title">持牌商用行情 API（对外商用建议优先配置）</div>
+              <div class="two-col">
+                <input type="password" name="TWELVEDATA_API_KEY" placeholder="Twelve Data API Key" />
+                <input type="password" name="POLYGON_API_KEY" placeholder="Polygon.io API Key" />
+              </div>
+              <label>ALPHA_VANTAGE_API_KEY</label>
+              <input type="password" name="ALPHA_VANTAGE_API_KEY" placeholder="可选" />
+              <label>NEWS_API_KEY / MARKETAUX_API_KEY</label>
+              <div class="two-col">
+                <input type="password" name="NEWS_API_KEY" placeholder="NewsAPI Key" />
+                <input type="password" name="MARKETAUX_API_KEY" placeholder="MarketAux Token" />
+              </div>
+
+              <button type="submit" class="btn btn-primary full-width">保存配置并立即生效</button>
+            </form>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Auth Modal (Login / Register / Account Info) -->
+  <div class="modal-backdrop hidden" id="auth-modal">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h2>SaaS 账户中心</h2>
+        <button class="icon-btn" id="close-auth-btn">✕</button>
+      </div>
+      <div class="account-banner" id="account-banner">
+        <div>当前状态：<strong id="modal-cur-email">未登录（访客预览）</strong></div>
+        <button class="btn btn-ghost small-btn hidden" id="btn-logout">退出登录</button>
+      </div>
+      <div class="seg-control" style="margin-bottom: 14px;">
+        <button class="seg-btn active" id="auth-tab-login">登录账户</button>
+        <button class="seg-btn" id="auth-tab-register">注册新 SaaS 账户</button>
+      </div>
+      <form id="auth-form" class="stacked-form">
+        <div id="auth-name-wrap" class="hidden">
+          <label>昵称</label>
+          <input type="text" id="auth-name-input" placeholder="例如：Alex Quant" />
+        </div>
+        <label>邮箱</label>
+        <input type="email" id="auth-email-input" placeholder="you@example.com" required />
+        <label>密码（注册至少 8 位）</label>
+        <input type="password" id="auth-pass-input" placeholder="••••••••" required />
+        <button type="submit" class="btn btn-primary full-width" id="auth-submit-btn">登录</button>
+        <p class="text-muted small" style="text-align:center; margin-top:8px;">
+          注册新账号即可获得独立模拟交易账户与个人 <code>X-API-Key</code>；管理员账户通过部署环境变量初始化。
+        </p>
+      </form>
+    </div>
+  </div>
+
+  <script src="/app.js"></script>
+</body>
+</html>

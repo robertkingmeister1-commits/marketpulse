@@ -1,0 +1,20 @@
+# Secrets & local runtime files
+.env
+.env.*
+!.env.example
+data/
+*.db
+*.db-wal
+*.db-shm
+backups/
+
+# Python artifacts
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+
+# OS files
+.DS_Store

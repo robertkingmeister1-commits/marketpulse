@@ -1,0 +1,11 @@
+.env
+.env.*
+data/
+backups/
+*.db
+*.db-wal
+*.db-shm
+__pycache__/
+*.pyc
+.git/
+.DS_Store
